@@ -452,6 +452,11 @@
               ＋ 发起训练场次
             </button>
           </div>
+          ${adminOn ? `
+            <button type="button" data-action="random-bag-modal" class="w-full min-h-[40px] rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-dashed border-teal-300 font-semibold text-xs active:scale-[0.98] transition">
+              🎲 随机指派 2 名未拿队员（管理员专用）
+            </button>
+          ` : ''}
           ${totalActive === 0 ? `<p class="text-xs text-slate-500 text-center">还没有队员，请点底部「历史与管理」解锁管理后添加队员。</p>` : ''}
         </section>
 
@@ -1047,6 +1052,21 @@
             </select>
             <div id="bag-session-warn" class="text-xs text-rose-600 mt-1 hidden"></div>
           </div>
+            <div id="bag-session-warn" class="text-xs text-rose-600 mt-1 hidden"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-teal-50/80 border border-dashed border-teal-300 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-teal-900">🎲 随机指派（仅管理模式可用）</span>
+              <label class="flex items-center gap-1.5 text-[11px] text-teal-800 select-none">
+                <input type="checkbox" id="random-only-present" class="w-4 h-4 accent-teal-700" />
+                仅限本场已签到
+              </label>
+            </div>
+            <button type="button" id="btn-random-bags" class="w-full min-h-[40px] rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold active:scale-[0.98] transition disabled:opacity-50">
+              🎲 随机抽取 2 名未拿队员（可重抽）
+            </button>
+            <div id="random-pick-hint" class="text-[11px] text-teal-800/80">点击后仅自动填入下方选项，确认无误再点提交。</div>
+          </div>
 
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <label class="block text-xs font-bold text-slate-800">🎒 1 号球袋拿取人 *</label>
@@ -1071,7 +1091,66 @@
           <button type="submit" id="bag-submit-btn" class="w-full min-h-[44px] rounded-xl bg-teal-700 text-white text-sm font-semibold disabled:opacity-50">确认提交本场双袋</button>
         </form>
       `);
-
+            const pickRandomBags = () => {
+        if (!state.adminPin) {
+          toast('仅管理员可使用随机指派', 'err');
+          return;
+        }
+        const sid = document.getElementById('bag-session-select')?.value;
+        const cnt = sessionBagLogsMap.get(sid)?.length || 0;
+        if (cnt > 0) {
+          toast('本场已有球袋记录，请先作废后再重新指派', 'warn');
+          return;
+        }
+        const onlyPresent = Boolean(document.getElementById('random-only-present')?.checked);
+        let pool = state.board.filter(r => r.round_state === 'PENDING');
+        if (onlyPresent) {
+          const presentIds = new Set(
+            state.attendance
+              .filter(a => a.session_id === sid && (a.status === 'PRESENT' || a.status === 'LATE'))
+              .map(a => a.member_id)
+          );
+          pool = pool.filter(r => presentIds.has(r.member_id));
+        }
+        const hintEl = document.getElementById('random-pick-hint');
+        if (pool.length === 0) {
+          const msg = onlyPresent
+            ? '本场已签到（出席/迟到）的队员中没有未拿人员，可取消勾选后再抽'
+            : '本轮已没有未拿队员，请手动选择暂停归队或顶替人员';
+          if (hintEl) hintEl.textContent = msg;
+          toast(msg, 'warn');
+          return;
+        }
+        const shuffled = pool.slice();
+        const randFloat = () => {
+          if (window.crypto && window.crypto.getRandomValues) {
+            const buf = new Uint32Array(1);
+            window.crypto.getRandomValues(buf);
+            return buf[0] / 4294967296;
+          }
+          return Math.random();
+        };
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(randFloat() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        const b1Sel = document.getElementById('bag1-select');
+        const b2Sel = document.getElementById('bag2-select');
+        if (shuffled.length === 1) {
+          b1Sel.value = shuffled[0].member_id;
+          b2Sel.value = '';
+          const msg = `仅剩 1 名符合条件的未拿队员：${shuffled[0].name}，已填入 1 号袋，请手动选 2 号袋`;
+          if (hintEl) hintEl.textContent = msg;
+          toast(msg, 'warn');
+        } else {
+          b1Sel.value = shuffled[0].member_id;
+          b2Sel.value = shuffled[1].member_id;
+          const msg = `已从 ${pool.length} 名未拿队员中随机抽中：1 号袋 ${shuffled[0].name}、2 号袋 ${shuffled[1].name}（不满意可重抽）`;
+          if (hintEl) hintEl.textContent = msg;
+          toast('已随机填入双袋，确认后提交', 'ok');
+        }
+        refreshHints();
+      };
       const refreshHints = () => {
         const sid = document.getElementById('bag-session-select')?.value;
         const b1 = document.getElementById('bag1-select')?.value;
@@ -1089,12 +1168,16 @@
         const dup = Boolean(b1 && b2 && b1 === b2);
         document.getElementById('bag-conflict-warn').classList.toggle('hidden', !dup);
         const btn = document.getElementById('bag-submit-btn');
-        if (btn) btn.disabled = dup || cnt > 0;
+                if (btn) btn.disabled = dup || cnt > 0;
+        const rndBtn = document.getElementById('btn-random-bags');
+        if (rndBtn) rndBtn.disabled = cnt > 0;
       };
       refreshHints();
       ['bag-session-select', 'bag1-select', 'bag2-select'].forEach(id => {
         document.getElementById(id)?.addEventListener('change', refreshHints);
       });
+      document.getElementById('btn-random-bags')?.addEventListener('click', pickRandomBags);
+      if (opts.autoRandom) pickRandomBags();
     }
 
     function openRolloverModal(rollover) {
@@ -1202,6 +1285,9 @@
       if (action === 'open-bag-modal') {
         const sid = btn.dataset.session || '';
         return requireAdmin(() => openBagModal({ sessionId: sid }));
+      }
+      if (action === 'random-bag-modal') {
+        return requireAdmin(() => openBagModal({ autoRandom: true }));
       }
       if (action === 'assign-paused') {
         const mid = btn.dataset.id;
