@@ -1,0 +1,18 @@
+{
+  "name": "球队签到与排球球袋轮值",
+  "short_name": "球队签到",
+  "description": "球队出席打卡、双球袋轮转记录、顶替自动豁免与历史归档",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230f766e'/%3E%3Ccircle cx='96' cy='96' r='56' fill='none' stroke='%23ffffff' stroke-width='10'/%3E%3Cpath d='M96 40c18 22 18 90 0 112M44 74c28 18 76 18 104 0M44 118c28-18 76-18 104 0' fill='none' stroke='%23ffffff' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
